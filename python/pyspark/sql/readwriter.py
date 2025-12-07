@@ -1800,6 +1800,7 @@ class DataFrameWriter(OptionUtils):
         format: Optional[str] = None,
         mode: Optional[str] = None,
         partitionBy: Optional[Union[str, List[str]]] = None,
+        auto_recover: bool = False,
         **options: "OptionalPrimitiveType",
     ) -> None:
         """Saves the content of the :class:`DataFrame` as the specified table.
@@ -1865,7 +1866,38 @@ class DataFrameWriter(OptionUtils):
             self.partitionBy(partitionBy)
         if format is not None:
             self.format(format)
-        self._jwrite.saveAsTable(name)
+        
+        try:
+            self._jwrite.saveAsTable(name)
+        except Exception as e:
+            error_str = str(e)
+            
+            if "LOCATION_ALREADY_EXISTS" in error_str:
+                if auto_recover:
+                    try:
+                        self._spark._jsparkSession.sql(f"DROP TABLE IF EXISTS {name}")
+                        
+                        self._jwrite.saveAsTable(name)
+                        return
+                    except:
+                        # If drop failed, try to clean the directory
+                        import re
+                        import shutil
+                        import os
+                        
+                        path_match = re.search(r"location '([^']+)'", error_str)
+                        if path_match:
+                            table_path = path_match.group(1)
+                            if table_path.startswith('file:'):
+                                table_path = table_path[5:]
+                            
+                            if os.path.exists(table_path):
+                                shutil.rmtree(table_path) 
+                            
+                            self._jwrite.saveAsTable(name)
+                            return
+                        raise
+            raise
 
     def json(
         self,
