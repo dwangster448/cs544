@@ -619,6 +619,11 @@
       "Argument `<arg_name>` should be a bool, dict, float, int or str, got <arg_type>."
     ]
   },
+  "NOT_BOOL_OR_INT": {
+    "message": [
+      "Argument `<arg_name>` should be a bool or int, got <arg_type>."
+    ]
+  },
   "NOT_BOOL_OR_FLOAT_OR_INT": {
     "message": [
       "Argument `<arg_name>` should be a bool, float or int, got <arg_type>."

@@ -281,8 +281,31 @@ class DataFrame(ParentDataFrame, PandasMapOpsMixin, PandasConversionMixin):
     def isEmpty(self) -> bool:
         return self._jdf.isEmpty()
 
-    def show(self, n: int = 20, truncate: Union[bool, int] = True, vertical: bool = False) -> None:
-        print(self._show_string(n, truncate, vertical))
+    def show(self, n: int = 20, truncate: Union[bool, int] = True, vertical: bool = False, conversion: bool = False) -> None:
+        if conversion:
+            if isinstance(truncate, bool):
+                truncate_int = 20 if truncate else 0
+            elif isinstance(truncate, int):
+                truncate_int = truncate
+            else:
+                raise PySparkTypeError(
+                    errorClass="NOT_BOOL_OR_INT",
+                    messageParameters={"arg_name": "truncate", "arg_type": type(truncate).__name__},
+                )
+            
+            limited_df = self.limit(n)
+            pandas_df = limited_df.toPandas()
+            if truncate_int > 0:
+                for col in pandas_df.columns:
+                    if pandas_df[col].dtype == 'object':
+                        pandas_df[col] = pandas_df[col].apply(
+                            lambda x: str(x)[:truncate_int] + '...' 
+                            if isinstance(x, str) and len(str(x)) > truncate_int 
+                            else x
+                        )
+            print(pandas_df)
+        else: 
+            print(self._show_string(n, truncate, vertical))
 
     def _show_string(
         self, n: int = 20, truncate: Union[bool, int] = True, vertical: bool = False
